@@ -1,0 +1,61 @@
+clc;
+clear all;
+
+n = input('Enter the length of code words (n) = ');
+k = input('Enter the length of data words (k) = ');
+
+if n <= k
+    error('n must be greater than k for a valid linear block code.');
+end
+
+p = input('Enter the parity bit matrix of size k×(n−k) = ');
+msg = input('Enter the Message vector = ');
+
+% Construct Generator and Parity-Check matrices
+G = [eye(k) p];
+H = [p' eye(n-k)];
+
+disp('Generator matrix G = ');
+disp(G);
+disp('Parity check matrix H = ');
+disp(H);
+
+% Encode messages
+code = mod(msg * G, 2)
+
+% Manual Syndrome Table (replacement for syndtable)
+fprintf('\nGenerating syndrome table manually...\n');
+num_synd = 2^(n-k);
+trt = zeros(num_synd, n); % Each row corresponds to an error pattern
+
+% Generate all single-bit error patterns
+for i = 1:n
+    e = zeros(1, n);
+    e(i) = 1;
+    s = mod(e * H', 2);
+    s_dec = bin2dec_local(s) + 1; % use our own function
+    trt(s_dec, :) = e;
+end
+disp('Syndrome decoding table generated.');
+
+% Simulate received codeword
+recd = input('Enter the received codeword = ');
+syndrome = mod(recd * H', 2);
+syndrome_de = bin2dec_local(syndrome);
+
+if all(syndrome == 0)
+    disp('The received codeword is correct.');
+    msg = recd(1:k)
+else
+    disp('The received codeword is incorrect.');
+    errorpattern = trt(1 + syndrome_de, :);
+    correctedcode = mod(errorpattern + recd, 2);
+    msg = correctedcode(1:k)
+end
+
+% ===== Helper function (replaces bi2de) =====
+function dec = bin2dec_local(binVec)
+    % Converts a binary vector [1 0 1] -> 5
+    binVec = binVec(:)'; % ensure row
+    dec = sum(binVec .* 2.^(length(binVec)-1:-1:0));
+end
